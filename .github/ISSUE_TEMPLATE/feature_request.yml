@@ -1,0 +1,51 @@
+name: Sugerir uma funcionalidade
+description: Uma ideia para melhorar o Altar Save
+title: "feat: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problema
+    attributes:
+      label: Qual problema isso resolve?
+      description: Conte a situação que motivou a ideia.
+      placeholder: Quando eu jogo em dois computadores, eu ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: solucao
+    attributes:
+      label: Solução proposta
+      description: Como você imagina que funcione?
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternativas
+    attributes:
+      label: Alternativas consideradas
+      description: Outras abordagens ou contornos que você já tentou.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Área
+      multiple: true
+      options:
+        - Sync e conflitos
+        - Nuvem / provedores S3
+        - Emuladores (PCSX2 ou novos)
+        - Interface e biblioteca
+        - Instalação e build
+        - Segurança e credenciais
+        - Documentação
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: confirmacoes
+    attributes:
+      label: Confirmações
+      options:
+        - label: Procurei nas issues existentes e no Roadmap do README e não encontrei esta sugestão
+          required: true

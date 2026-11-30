@@ -1,0 +1,98 @@
+name: Relatar um bug
+description: Algo não funciona como deveria
+title: "fix: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Obrigado por relatar! **Nunca cole suas chaves de acesso, secret keys ou o `config.json`** nesta issue.
+
+  - type: textarea
+    id: descricao
+    attributes:
+      label: O que aconteceu?
+      description: Descreva o problema de forma clara.
+    validations:
+      required: true
+
+  - type: textarea
+    id: passos
+    attributes:
+      label: Passos para reproduzir
+      placeholder: |
+        1. Abra o app
+        2. Vá em Biblioteca
+        3. Clique em Sincronizar agora
+        4. ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: esperado
+    attributes:
+      label: Comportamento esperado
+    validations:
+      required: true
+
+  - type: input
+    id: versao
+    attributes:
+      label: Versão do Altar Save
+      placeholder: ex. 0.1.0
+    validations:
+      required: true
+
+  - type: dropdown
+    id: sistema
+    attributes:
+      label: Sistema operacional
+      multiple: true
+      options:
+        - Windows
+        - Linux
+    validations:
+      required: true
+
+  - type: dropdown
+    id: emulador
+    attributes:
+      label: Emulador
+      options:
+        - PCSX2 (memory card em arquivo .ps2)
+        - PCSX2 (memory card em pasta)
+        - Outro / não se aplica
+    validations:
+      required: true
+
+  - type: dropdown
+    id: nuvem
+    attributes:
+      label: Provedor de nuvem
+      options:
+        - Cloudflare R2
+        - Amazon S3
+        - MinIO
+        - Backblaze B2
+        - Wasabi
+        - Outro compatível com S3
+        - Não se aplica
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs, mensagens de erro ou capturas de tela
+      description: Mensagens exibidas no app ou no terminal. Remova chaves e caminhos pessoais antes de colar.
+      render: shell
+
+  - type: checkboxes
+    id: confirmacoes
+    attributes:
+      label: Confirmações
+      options:
+        - label: Procurei nas issues existentes e não encontrei este problema
+          required: true
+        - label: Removi credenciais e dados sensíveis do que colei aqui
+          required: true
