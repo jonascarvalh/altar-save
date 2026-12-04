@@ -1,6 +1,11 @@
 //! Contratos que a camada de aplicação usa e a infraestrutura implementa.
 
-use std::{collections::HashMap, path::PathBuf, sync::Arc, time::Duration};
+use std::{
+    collections::HashMap,
+    path::{Path, PathBuf},
+    sync::Arc,
+    time::Duration,
+};
 
 use async_trait::async_trait;
 
@@ -87,10 +92,37 @@ pub trait SaveSource: Send + Sync {
     fn watch_debounce(&self) -> Duration;
     fn process_names(&self) -> &'static [&'static str];
 
+    /// Monitorar as subpastas também? Desligue quando a pasta de saves for compartilhada
+    /// com outros arquivos (ex.: `.sav` ao lado das ROMs).
+    fn watch_recursive(&self) -> bool {
+        true
+    }
+
+    /// O watcher só dispara o sync para caminhos que passarem neste filtro.
+    fn is_save_path(&self, _path: &Path) -> bool {
+        true
+    }
+
     /// Capas locais (somente leitura) por ID de unidade. Usado apenas para exibição.
     fn find_covers(&self, _units: &[SyncUnit]) -> HashMap<String, PathBuf> {
         HashMap::new()
     }
+}
+
+/// Capas escolhidas pelo usuário, guardadas neste computador (não vão para a nuvem).
+pub trait CoverStore: Send + Sync {
+    /// Arquivo da capa de uma unidade, se houver.
+    fn get(&self, unit_id: &str) -> Option<PathBuf>;
+    /// Substitui a capa da unidade. `extension` vem da detecção do formato (sem ponto).
+    fn save(&self, unit_id: &str, bytes: &[u8], extension: &str) -> AppResult<()>;
+    fn remove(&self, unit_id: &str) -> AppResult<()>;
+}
+
+/// Baixa recursos da internet (imagens e JSONs de capas).
+#[async_trait]
+pub trait HttpFetcher: Send + Sync {
+    /// GET em uma URL http(s). Falha se a resposta passar de `max_bytes`.
+    async fn get(&self, url: &str, max_bytes: usize) -> AppResult<Vec<u8>>;
 }
 
 pub struct RegisteredSource {

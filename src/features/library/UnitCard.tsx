@@ -5,6 +5,7 @@ import {
   CloudUpload,
   Gamepad2,
   HardDrive,
+  ImageIcon,
   Loader2,
   MemoryStick,
   Monitor,
@@ -18,6 +19,8 @@ import { errorMessage } from "@/lib/api/errors";
 import type { Resolution, UnitView } from "@/lib/api/types";
 import { useSync } from "@/stores/syncStore";
 import { cn, formatBytes, formatRelative, hueFrom } from "@/lib/format";
+import { CoverDialog } from "./CoverDialog";
+import { sourceUi } from "./sources";
 
 const PHASE_LABEL = {
   checking: "Verificando…",
@@ -40,6 +43,11 @@ export function UnitCard({ unit }: { unit: UnitView }) {
   const [coverFailed, setCoverFailed] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [editingCover, setEditingCover] = useState(false);
+
+  const canEditCover = sourceUi(unit.sourceId).editableCovers && unit.existsLocally;
+  // Memory card do PS2 guarda vários jogos; um save de GBA é de um jogo só.
+  const isWholeCard = unit.kind === "file" && unit.sourceId === "pcsx2";
 
   const hue = hueFrom(unit.subtitle ?? unit.title);
   const cover = unit.coverPath && !coverFailed ? convertFileSrc(unit.coverPath) : null;
@@ -111,7 +119,11 @@ export function UnitCard({ unit }: { unit: UnitView }) {
           <>
             <div className="absolute inset-0 bg-grid opacity-40" />
             <div className="absolute top-3 left-3 grid size-10 place-items-center rounded-lg bg-black/35 text-white/90 backdrop-blur">
-              {unit.kind === "directory" ? <Gamepad2 className="size-5" /> : <MemoryStick className="size-5" />}
+              {unit.kind === "directory" || unit.sourceId === "gba" ? (
+                <Gamepad2 className="size-5" />
+              ) : (
+                <MemoryStick className="size-5" />
+              )}
             </div>
           </>
         )}
@@ -175,6 +187,18 @@ export function UnitCard({ unit }: { unit: UnitView }) {
               </>
             )}
           </p>
+          {canEditCover && (
+            <button
+              type="button"
+              title={unit.coverPath ? "Trocar capa" : "Adicionar capa"}
+              aria-label={`Capa de ${unit.title}`}
+              disabled={busy}
+              onClick={() => setEditingCover(true)}
+              className="grid size-7 shrink-0 place-items-center rounded-md text-subtle opacity-0 transition-all group-hover:opacity-100 hover:bg-tint/8 hover:text-fg focus-visible:opacity-100 disabled:hidden"
+            >
+              <ImageIcon className="size-3.5" />
+            </button>
+          )}
           <button
             type="button"
             title="Excluir save"
@@ -247,13 +271,15 @@ export function UnitCard({ unit }: { unit: UnitView }) {
             : "O save será apagado da nuvem."}{" "}
           As outras máquinas apagam a cópia delas no próximo sync. Se alguma tiver alterações, ela vai perguntar antes.
         </p>
-        {unit.kind === "file" && (
+        {isWholeCard && (
           <p className="mt-2 text-warning">
             Este é um memory card inteiro: todos os jogos salvos nele serão excluídos.
           </p>
         )}
         {unit.existsLocally && <p className="mt-2 text-subtle">Uma cópia fica na pasta de backups deste computador.</p>}
       </ConfirmDialog>
+
+      {canEditCover && <CoverDialog open={editingCover} unit={unit} onClose={() => setEditingCover(false)} />}
     </article>
   );
 }

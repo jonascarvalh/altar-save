@@ -123,17 +123,35 @@ impl Default for Pcsx2Settings {
     }
 }
 
+/// Saves de GBA (mGBA): arquivos `.sav` numa pasta.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct GbaSettings {
+    /// Desligado por padrão: ao contrário do PCSX2, não há pasta padrão para detectar.
+    pub enabled: bool,
+    pub auto_sync: bool,
+    /// Pasta com os `.sav`. `None` = usar a detectada a partir do mGBA.
+    pub saves_dir: Option<String>,
+}
+
+impl Default for GbaSettings {
+    fn default() -> Self {
+        Self { enabled: false, auto_sync: true, saves_dir: None }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct AppSettings {
     pub cloud: Option<CloudConfig>,
     pub pcsx2: Pcsx2Settings,
+    pub gba: GbaSettings,
     pub backups_to_keep: usize,
 }
 
 impl Default for AppSettings {
     fn default() -> Self {
-        Self { cloud: None, pcsx2: Pcsx2Settings::default(), backups_to_keep: 10 }
+        Self { cloud: None, pcsx2: Pcsx2Settings::default(), gba: GbaSettings::default(), backups_to_keep: 10 }
     }
 }
 
@@ -382,6 +400,50 @@ pub struct SourceInfo {
     /// Memory cards encontrados (arquivos e pastas).
     pub cards: Vec<String>,
     pub message: Option<String>,
+}
+
+// ---------------------------------------------------------------------------
+// Capas
+// ---------------------------------------------------------------------------
+
+/// Resultado de uma importação de capas por JSON.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CoverImportReport {
+    /// Entradas lidas do JSON.
+    pub entries: usize,
+    /// Capas aplicadas a saves existentes.
+    pub applied: Vec<String>,
+    /// Títulos do JSON que não correspondem a nenhum save.
+    pub unmatched: usize,
+    /// Falhas ao baixar ou ler uma imagem: (título, motivo).
+    pub failed: Vec<CoverFailure>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CoverFailure {
+    pub title: String,
+    pub reason: String,
+}
+
+/// De onde veio uma pasta sugerida para os saves do mGBA.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum FolderOrigin {
+    /// Configurada no mGBA (`savegamePath`).
+    Configured,
+    /// Pasta de uma ROM aberta recentemente (o mGBA grava o `.sav` ao lado da ROM).
+    RecentRom,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SaveFolderCandidate {
+    pub dir: String,
+    pub origin: FolderOrigin,
+    /// Nomes dos `.sav` já existentes na pasta.
+    pub saves: Vec<String>,
 }
 
 #[cfg(test)]

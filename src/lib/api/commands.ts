@@ -5,8 +5,11 @@ import type {
   AppSettings,
   CloudConfig,
   ConnectionReport,
+  CoverImportReport,
+  GbaSettings,
   Pcsx2Settings,
   Resolution,
+  SaveFolderCandidate,
   SourceInfo,
   SourceOverview,
   SyncSummary,
@@ -30,6 +33,16 @@ export const api = {
   updatePcsx2Settings: (settings: Pcsx2Settings) => call<AppSettings>("update_pcsx2_settings", { settings }),
   detectPcsx2: (dataDir: string | null) => call<SourceInfo>("detect_pcsx2", { dataDir }),
   pcsx2Candidates: () => call<SourceInfo[]>("pcsx2_candidates"),
+
+  updateGbaSettings: (settings: GbaSettings) => call<AppSettings>("update_gba_settings", { settings }),
+  detectGba: (savesDir: string | null) => call<SourceInfo>("detect_gba", { savesDir }),
+  gbaCandidates: () => call<SaveFolderCandidate[]>("gba_candidates"),
+
+  setCoverFromUrl: (unitId: string, url: string) => call<void>("set_cover_from_url", { unitId, url }),
+  setCoverFromFile: (unitId: string, path: string) => call<void>("set_cover_from_file", { unitId, path }),
+  clearCover: (unitId: string) => call<void>("clear_cover", { unitId }),
+  importCovers: (sourceId: string, location: string) =>
+    call<CoverImportReport>("import_covers", { sourceId, location }),
 
   getLibrary: () => call<SourceOverview[]>("get_library"),
   syncNow: (sourceId: string) => call<SyncSummary>("sync_now", { sourceId }),

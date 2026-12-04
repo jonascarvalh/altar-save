@@ -5,6 +5,7 @@ use std::{sync::Arc, time::Duration};
 use crate::{
     domain::models::{SyncEvent, SyncSummary, SyncTrigger},
     error::{AppError, AppResult},
+    infrastructure::watcher::WatchSpec,
     state::AppState,
 };
 
@@ -18,10 +19,16 @@ pub fn apply_automations(state: &AppState) -> AppResult<()> {
         if registered.enabled && registered.auto_sync && settings.cloud.is_some() {
             let app_state = state.clone();
             let source_id = id.clone();
+            let source = registered.source.clone();
+            let spec = WatchSpec {
+                paths: source.watch_paths(),
+                debounce: source.watch_debounce(),
+                recursive: source.watch_recursive(),
+                accepts: Arc::new(move |path| source.is_save_path(path)),
+            };
             state.watchers.watch(
                 &id,
-                &registered.source.watch_paths(),
-                registered.source.watch_debounce(),
+                spec,
                 Arc::new(move || {
                     // Atualiza a interface mesmo que o sync em seguida falhe (ex.: nuvem fora do ar).
                     app_state.events.emit(SyncEvent::LocalChanged { source_id: source_id.clone() });

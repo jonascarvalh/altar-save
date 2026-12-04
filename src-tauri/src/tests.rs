@@ -20,7 +20,8 @@ use crate::{
         events::NoopEventSink,
         fs_store::FsUnitStore,
         persistence::{JsonActivityLog, JsonFile},
-        sources::pcsx2::Pcsx2Source,
+        covers::FsCoverStore,
+        sources::{mgba::MgbaSource, pcsx2::Pcsx2Source},
         storage::memory_storage::MemoryStorage,
     },
 };
@@ -43,6 +44,44 @@ struct Machine {
     process: Arc<FakeProcess>,
 }
 
+/// Monta o `SyncService` de uma "máquina" (configuração com nuvem, estado e backups próprios).
+fn build_sync(
+    root: &Path,
+    name: &str,
+    storage: &MemoryStorage,
+) -> (SyncService, Arc<JsonFile<SyncStateFile>>, Arc<FakeProcess>) {
+    let settings = Arc::new(JsonFile::<AppSettings>::new(root.join("config.json")));
+    settings
+        .write(&AppSettings {
+            cloud: Some(CloudConfig {
+                provider: ProviderKind::R2,
+                account_id: "acc".into(),
+                bucket: "saves".into(),
+                prefix: "test".into(),
+                access_key_id: "key".into(),
+                secret_access_key: "secret".into(),
+                ..Default::default()
+            }),
+            ..Default::default()
+        })
+        .unwrap();
+    let state = Arc::new(JsonFile::<SyncStateFile>::new(root.join("sync-state.json")));
+    let process = Arc::new(FakeProcess::default());
+
+    let sync = SyncService::new(SyncDeps {
+        storage_factory: Arc::new(storage.clone()),
+        settings,
+        state: state.clone(),
+        activity: Arc::new(JsonActivityLog::new(root.join("activity.json"), 100)),
+        local: Arc::new(FsUnitStore),
+        backups: Arc::new(FsBackupStore::new(root.join("backups"))),
+        process: process.clone(),
+        events: Arc::new(NoopEventSink),
+        machine: name.into(),
+    });
+    (sync, state, process)
+}
+
 impl Machine {
     fn new(name: &str, storage: &MemoryStorage) -> Self {
         let tmp = tempfile::tempdir().unwrap();
@@ -52,36 +91,7 @@ impl Machine {
         fs::create_dir_all(pcsx2.join("memcards")).unwrap();
         fs::write(pcsx2.join("inis").join("PCSX2.ini"), "[Folders]\nMemoryCards = memcards\n").unwrap();
 
-        let settings = Arc::new(JsonFile::<AppSettings>::new(root.join("config.json")));
-        settings
-            .write(&AppSettings {
-                cloud: Some(CloudConfig {
-                    provider: ProviderKind::R2,
-                    account_id: "acc".into(),
-                    bucket: "saves".into(),
-                    prefix: "test".into(),
-                    access_key_id: "key".into(),
-                    secret_access_key: "secret".into(),
-                    ..Default::default()
-                }),
-                ..Default::default()
-            })
-            .unwrap();
-        let state = Arc::new(JsonFile::<SyncStateFile>::new(root.join("sync-state.json")));
-        let process = Arc::new(FakeProcess::default());
-
-        let sync = SyncService::new(SyncDeps {
-            storage_factory: Arc::new(storage.clone()),
-            settings,
-            state: state.clone(),
-            activity: Arc::new(JsonActivityLog::new(root.join("activity.json"), 100)),
-            local: Arc::new(FsUnitStore),
-            backups: Arc::new(FsBackupStore::new(root.join("backups"))),
-            process: process.clone(),
-            events: Arc::new(NoopEventSink),
-            machine: name.into(),
-        });
-
+        let (sync, state, process) = build_sync(&root, name, storage);
         Self { source: Pcsx2Source::with_data_dir(&pcsx2), _tmp: tmp, root, sync, state, process }
     }
 
@@ -425,4 +435,106 @@ async fn sync_without_cloud_config_fails_cleanly() {
     JsonFile::<AppSettings>::new(a.root.join("config.json")).write(&AppSettings::default()).unwrap();
     let err = a.sync.sync_source(&a.source, SyncTrigger::Manual).await.unwrap_err();
     assert!(matches!(err, crate::error::AppError::CloudNotConfigured));
+}
+
+
+// ---------------------------------------------------------------------------
+// mGBA: um .sav por jogo, numa pasta que também tem ROMs e outros arquivos
+// ---------------------------------------------------------------------------
+
+struct GbaMachine {
+    _tmp: tempfile::TempDir,
+    root: PathBuf,
+    sync: SyncService,
+    source: MgbaSource,
+    process: Arc<FakeProcess>,
+}
+
+impl GbaMachine {
+    fn new(name: &str, storage: &MemoryStorage) -> Self {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().to_path_buf();
+        fs::create_dir_all(root.join("roms")).unwrap();
+        let (sync, _state, process) = build_sync(&root, name, storage);
+
+        let settings = GbaSettings { saves_dir: Some(root.join("roms").display().to_string()), ..Default::default() };
+        let covers = Arc::new(FsCoverStore::new(root.join("covers")));
+        let source = MgbaSource::with_config_dirs(&settings, &[], covers);
+        Self { _tmp: tmp, root, sync, source, process }
+    }
+
+    fn roms(&self) -> PathBuf {
+        self.root.join("roms")
+    }
+
+    async fn sync(&self) -> SyncSummary {
+        self.sync.sync_source(&self.source, SyncTrigger::Manual).await.unwrap()
+    }
+}
+
+#[tokio::test]
+async fn gba_save_roundtrip_between_machines() {
+    let bucket = MemoryStorage::default();
+    let a = GbaMachine::new("PC-A", &bucket);
+    let b = GbaMachine::new("PC-B", &bucket);
+
+    write(&a.roms().join("Pokemon - Emerald.sav"), b"emerald v1");
+    write(&a.roms().join("Pokemon - Emerald.gba"), b"ROM NAO PODE SUBIR");
+    write(&a.roms().join("Pokemon - Emerald.ss1"), b"save state");
+    write(&a.roms().join("notas.txt"), b"qualquer coisa");
+
+    assert_eq!(a.sync().await.uploaded, 1);
+    let keys = bucket.keys();
+    assert!(keys.iter().any(|k| k == "test/gba/saves/Pokemon - Emerald/manifest.json"), "{keys:?}");
+    assert!(keys.iter().all(|k| k.starts_with("test/gba/saves/")), "só o .sav sobe: {keys:?}");
+
+    // B não tem o jogo: o .sav chega com o nome certo, ao lado de onde ficariam as ROMs.
+    assert_eq!(b.sync().await.downloaded, 1);
+    assert_eq!(fs::read(b.roms().join("Pokemon - Emerald.sav")).unwrap(), b"emerald v1");
+    assert!(!b.roms().join("Pokemon - Emerald.gba").exists());
+
+    assert_eq!(a.sync().await.in_sync, 1);
+    assert_eq!(b.sync().await.in_sync, 1);
+
+    // O jogo salvou de novo em A: B baixa e guarda a versão antiga nos backups.
+    write(&a.roms().join("Pokemon - Emerald.sav"), b"emerald v2");
+    assert_eq!(a.sync().await.uploaded, 1);
+    assert_eq!(b.sync().await.downloaded, 1);
+    assert_eq!(fs::read(b.roms().join("Pokemon - Emerald.sav")).unwrap(), b"emerald v2");
+    assert!(b.root.join("backups").join("gba").join("saves").join("Pokemon - Emerald").is_dir());
+}
+
+#[tokio::test]
+async fn gba_download_waits_for_mgba_to_close() {
+    let bucket = MemoryStorage::default();
+    let a = GbaMachine::new("PC-A", &bucket);
+    let b = GbaMachine::new("PC-B", &bucket);
+    write(&a.roms().join("Zelda.sav"), b"zelda");
+    a.sync().await;
+
+    b.process.0.store(true, Ordering::SeqCst);
+    let s = b.sync().await;
+    assert_eq!((s.downloaded, s.deferred), (0, 1));
+    assert!(!b.roms().join("Zelda.sav").exists(), "não sobrescreve enquanto o mGBA está aberto");
+
+    b.process.0.store(false, Ordering::SeqCst);
+    assert_eq!(b.sync().await.downloaded, 1);
+    assert_eq!(fs::read(b.roms().join("Zelda.sav")).unwrap(), b"zelda");
+}
+
+#[tokio::test]
+async fn gba_deletion_propagates_with_a_backup() {
+    let bucket = MemoryStorage::default();
+    let a = GbaMachine::new("PC-A", &bucket);
+    let b = GbaMachine::new("PC-B", &bucket);
+    write(&a.roms().join("Zelda.sav"), b"zelda");
+    a.sync().await;
+    b.sync().await;
+
+    a.sync.delete_unit(&a.source, "gba/saves/Zelda").await.unwrap();
+    assert!(!a.roms().join("Zelda.sav").exists());
+
+    assert_eq!(b.sync().await.deleted, 1);
+    assert!(!b.roms().join("Zelda.sav").exists());
+    assert!(b.root.join("backups").join("gba").is_dir());
 }

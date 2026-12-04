@@ -25,10 +25,13 @@ src-tauri/src/
 │  ├─ sync_service.rs      sync, conflitos, exclusão, backups, eventos
 │  ├─ library.rs           visão da biblioteca (sem rede)
 │  ├─ test_connection.rs   teste de conexão em etapas
+│  ├─ cover_service.rs     capas: por URL, arquivo ou JSON (valida a imagem, casa títulos)
 │  └─ settings_service.rs  configurações
 ├─ infrastructure/         implementações das portas
 │  ├─ storage/             S3/R2 (aws-sdk-s3) e um storage em memória para testes
-│  ├─ sources/             PCSX2 (layout, scan, capas, icon.sys)
+│  ├─ sources/             PCSX2 (layout, scan, capas, icon.sys) e mGBA (.sav, detecção por config.ini/qt.ini)
+│  ├─ covers.rs            capas em arquivos na pasta de dados do app
+│  ├─ http.rs              download de capas e JSONs (reqwest, com limite de tamanho)
 │  ├─ persistence.rs       JSON com escrita atômica
 │  ├─ fs_store.rs          leitura e substituição atômica de arquivos
 │  ├─ backups.rs           backups com rotação
@@ -50,10 +53,11 @@ src/
 
 ## Adicionando outro emulador
 
-1. Crie `src-tauri/src/infrastructure/sources/<emulador>.rs` implementando `SaveSource`: `scan`, `info`, `watch_paths`, `process_names` e, opcionalmente, `find_covers`.
+1. Crie `src-tauri/src/infrastructure/sources/<emulador>.rs` implementando `SaveSource`: `scan`, `info`, `watch_paths`, `process_names` e, opcionalmente, `find_covers`. Se a pasta for compartilhada com outros arquivos (como as ROMs do mGBA), sobrescreva também `watch_recursive` e `is_save_path`, para o watcher ignorar o que não é save.
 2. Registre-o em `DefaultSourceProvider` (`sources/mod.rs`) e adicione as configurações em `AppSettings`.
+3. Na interface, adicione a fonte em `src/features/library/sources.ts` (textos e se permite editar capas) e um card em `features/automations`.
 
-O motor de sync, o storage, os backups e a interface da biblioteca funcionam sem alteração.
+O motor de sync, o storage e os backups funcionam sem alteração. O `.sav` do mGBA é um bom exemplo mínimo: [`sources/mgba.rs`](../src-tauri/src/infrastructure/sources/mgba.rs).
 
 ## Tema e identidade visual
 

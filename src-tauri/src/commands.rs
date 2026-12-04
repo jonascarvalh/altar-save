@@ -5,15 +5,22 @@ use tauri_plugin_opener::OpenerExt;
 
 use crate::{
     application::{
+        cover_service::CoverTarget,
         library::{self, SourceOverview},
         test_connection::{self, ConnectionReport},
     },
     domain::{
-        models::{ActivityEntry, AppSettings, CloudConfig, Pcsx2Settings, Resolution, SourceInfo, SyncSummary, SyncTrigger},
+        models::{
+            ActivityEntry, AppSettings, CloudConfig, CoverImportReport, GbaSettings, Pcsx2Settings, Resolution,
+            SaveFolderCandidate, SourceInfo, SyncSummary, SyncTrigger,
+        },
         ports::SaveSource as _,
     },
     error::{AppError, AppResult},
-    infrastructure::sources::pcsx2::{self, Pcsx2Source},
+    infrastructure::sources::{
+        mgba::MgbaSource,
+        pcsx2::{self, Pcsx2Source},
+    },
     runtime,
     state::AppState,
 };
@@ -69,6 +76,82 @@ pub async fn pcsx2_candidates(state: State<'_, AppState>) -> AppResult<Vec<Sourc
             Pcsx2Source::new(&settings).info()
         })
         .collect())
+}
+
+// --- mGBA ------------------------------------------------------------------
+
+#[tauri::command]
+pub async fn update_gba_settings(state: State<'_, AppState>, settings: GbaSettings) -> AppResult<AppSettings> {
+    let updated = state.settings.update_gba(settings)?;
+    runtime::apply_automations(&state)?;
+    Ok(updated)
+}
+
+/// Pré-visualiza a detecção do mGBA para uma pasta antes de salvar.
+#[tauri::command]
+pub async fn detect_gba(state: State<'_, AppState>, saves_dir: Option<String>) -> AppResult<SourceInfo> {
+    Ok(MgbaSource::preview(saves_dir.as_deref(), state.cover_store.clone()))
+}
+
+/// Pastas prováveis dos saves: a configurada no mGBA e as das ROMs abertas recentemente.
+#[tauri::command]
+pub async fn gba_candidates(state: State<'_, AppState>) -> AppResult<Vec<SaveFolderCandidate>> {
+    Ok(MgbaSource::candidates(state.cover_store.clone()))
+}
+
+// --- Capas -----------------------------------------------------------------
+
+#[tauri::command]
+pub async fn set_cover_from_url(state: State<'_, AppState>, unit_id: String, url: String) -> AppResult<()> {
+    ensure_unit_exists(&state, &unit_id)?;
+    state.covers.set_from_url(&unit_id, &url).await
+}
+
+#[tauri::command]
+pub async fn set_cover_from_file(state: State<'_, AppState>, unit_id: String, path: String) -> AppResult<()> {
+    ensure_unit_exists(&state, &unit_id)?;
+    state.covers.set_from_file(&unit_id, std::path::Path::new(&path))
+}
+
+#[tauri::command]
+pub async fn clear_cover(state: State<'_, AppState>, unit_id: String) -> AppResult<()> {
+    ensure_unit_exists(&state, &unit_id)?;
+    state.covers.clear(&unit_id)
+}
+
+/// Aplica capas de um JSON (URL ou arquivo) aos saves da fonte.
+#[tauri::command]
+pub async fn import_covers(
+    state: State<'_, AppState>,
+    source_id: String,
+    location: String,
+) -> AppResult<CoverImportReport> {
+    let targets = local_units(&state, &source_id)?;
+    state.covers.import(&location, &targets).await
+}
+
+fn local_units(state: &AppState, source_id: &str) -> AppResult<Vec<CoverTarget>> {
+    let registered = state.source(source_id)?;
+    Ok(registered
+        .source
+        .scan()?
+        .units
+        .into_iter()
+        .map(|u| CoverTarget { unit_id: u.id, title: u.title })
+        .collect())
+}
+
+/// Só aceita capa para um save que existe de verdade neste computador.
+fn ensure_unit_exists(state: &AppState, unit_id: &str) -> AppResult<()> {
+    let source_id = unit_id
+        .split('/')
+        .next()
+        .ok_or_else(|| AppError::Validation("ID de save inválido.".into()))?;
+    if local_units(state, source_id)?.iter().any(|t| t.unit_id == unit_id) {
+        Ok(())
+    } else {
+        Err(AppError::NotFound("Save não encontrado neste computador.".into()))
+    }
 }
 
 // --- Biblioteca e sync -----------------------------------------------------

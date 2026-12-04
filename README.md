@@ -21,6 +21,7 @@ App desktop leve para Windows e Linux que mantém os saves dos seus emuladores s
 
 - **Seu próprio armazenamento**: Cloudflare R2 (10 GB grátis), Amazon S3 ou qualquer serviço compatível com S3, com teste de conexão.
 - **PCSX2**: memory cards em arquivo (`.ps2`) e em pasta (sincronizados jogo por jogo), instalações padrão e portáteis.
+- **mGBA**: os `.sav` dos seus jogos de Game Boy Advance, com a pasta detectada pela configuração do emulador e capas por URL, arquivo ou JSON.
 - **Sync automático e em 3 vias**: envia segundos depois que o emulador grava, detecta conflitos e espera o emulador fechar para baixar.
 - **Seguro**: backup antes de qualquer sobrescrita, uploads atômicos e exclusões que se propagam para as outras máquinas.
 - **Biblioteca com capas** dos jogos, histórico de atividade e tema claro ou escuro.
@@ -61,6 +62,7 @@ Com o app aberto:
 | [Instalação e build](docs/installation.md) | pré-requisitos, desenvolvimento e pacotes no Windows e no Linux, problemas comuns |
 | [Configurando a nuvem](docs/cloud.md) | Cloudflare R2, Amazon S3, S3 compatível, erros do teste de conexão |
 | [Configurando o PCSX2](docs/pcsx2.md) | pasta do emulador, instalações portáteis, cartão em arquivo × em pasta, Linux |
+| [Configurando o mGBA](docs/mgba.md) | pasta dos `.sav`, detecção, capas por URL/arquivo/JSON e formato do JSON |
 | [Usando o app](docs/usage.md) | biblioteca, status, conflitos, exclusão, atividade |
 | [Como o sync funciona](docs/sync.md) | layout no bucket, upload e download atômicos, decisão em 3 vias, lápides, gatilhos |
 | [Dados locais, backups e reset](docs/local-data.md) | onde ficam configurações, estado e backups; como zerar tudo |
@@ -71,6 +73,7 @@ Com o app aberto:
 
 - **Credenciais em texto puro** em `config.json`. O próximo passo é o Windows Credential Manager.
 - **No Linux**, a pasta do PCSX2 precisa ser informada manualmente e não há detecção de arquivo em uso ([detalhes](docs/pcsx2.md#pcsx2-no-linux)).
+- **mGBA**: só `.sav` (sem save states), uma pasta por vez, e as capas ficam apenas na máquina onde foram definidas ([detalhes](docs/mgba.md#limitações)).
 - Um cartão em pasta só recebe jogos da nuvem se **existir localmente como pasta**.
 - Sem contas, sem servidor próprio, sem criptografia dos saves no bucket.
 

@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Page, PageHeader } from "@/components/ui/PageHeader";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
+import { GbaAutomationCard } from "./GbaAutomationCard";
 import { Pcsx2AutomationCard } from "./Pcsx2AutomationCard";
 
 const UPCOMING: { name: string; description: string; icon: ReactNode }[] = [
@@ -20,6 +21,7 @@ export function AutomationsPage() {
       />
 
       <Pcsx2AutomationCard />
+      <GbaAutomationCard />
 
       <div>
         <h2 className="mb-3 text-[11px] font-semibold tracking-[0.12em] text-subtle uppercase">Em breve</h2>

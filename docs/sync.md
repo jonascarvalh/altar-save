@@ -1,6 +1,6 @@
 # Como o sync funciona
 
-Cada save (um cartão `.ps2` ou a pasta de um jogo) vira uma **unidade de sync**. Na nuvem, a unidade tem um `manifest.json`, que serve de índice, e os arquivos ficam guardados pelo hash SHA-256 do conteúdo. O app compara três versões: a **local**, a **da nuvem** e a **última sincronizada nesta máquina**. Assim ele sabe qual lado mudou.
+Cada save (um cartão `.ps2`, a pasta de um jogo ou um `.sav` de GBA) vira uma **unidade de sync**. Na nuvem, a unidade tem um `manifest.json`, que serve de índice, e os arquivos ficam guardados pelo hash SHA-256 do conteúdo. O app compara três versões: a **local**, a **da nuvem** e a **última sincronizada nesta máquina**. Assim ele sabe qual lado mudou.
 
 - [Layout no bucket](#layout-no-bucket)
 - [Upload atômico](#upload-atômico)
@@ -24,6 +24,11 @@ Cada save (um cartão `.ps2` ou a pasta de um jogo) vira uma **unidade de sync**
          └─ BASCUS-97399GodOfWar/       ← um jogo = uma unidade
             ├─ manifest.json
             └─ blobs/<sha256>           ← um por conteúdo distinto (data0.bin, icon.sys…)
+└─ gba/
+   └─ saves/
+      └─ Pokemon - Emerald Version/     ← um .sav = uma unidade
+         ├─ manifest.json
+         └─ blobs/<sha256>
 ```
 
 O `manifest.json` lista cada arquivo (`caminho`, `sha256`, `tamanho`), o hash da unidade, a data e a máquina que enviou. Os **blobs** são endereçados por conteúdo: arquivos idênticos (ex.: slots vazios) viram um blob só.
@@ -68,7 +73,7 @@ As lápides (manifests de poucos bytes) permanecem no bucket.
 
 ## Emulador aberto e arquivos em uso
 
-- **Downloads e exclusões** esperam o PCSX2 fechar. O status fica **Aguardando**.
+- **Downloads e exclusões** esperam o emulador (PCSX2 ou mGBA) fechar. O status fica **Aguardando**.
 - Quando o jogo está rodando, o PCSX2 abre os arquivos do cartão com exclusividade (no Windows). Esses saves também ficam **Aguardando** (não é erro).
 - A cada 30 s o app verifica se o emulador fechou e retoma o que estava pendente.
 

@@ -11,9 +11,10 @@
 
 | Arquivo | Conteúdo |
 |---|---|
-| `config.json` | nuvem (**inclusive as chaves, em texto puro**) e automações |
+| `config.json` | nuvem (**inclusive as chaves, em texto puro**) e automações (PCSX2 e mGBA) |
 | `sync-state.json` | base de cada save, usada nas [decisões de sync](sync.md#decisão-em-3-vias) |
 | `activity.json` | histórico (últimos 300 eventos) |
+| `covers/` | capas escolhidas por URL, arquivo ou JSON ([mGBA](mgba.md#capas-dos-jogos)). Só neste computador, nunca vão para a nuvem |
 | `backups/` | cópias feitas antes de downloads e exclusões (10 por save, por padrão) |
 
 Os backups podem ser abertos pelo botão **Abrir backups**, na tela **Atividade**.

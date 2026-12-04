@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use crate::{
     domain::{
-        models::{AppSettings, CloudConfig, Pcsx2Settings},
+        models::{AppSettings, CloudConfig, GbaSettings, Pcsx2Settings},
         ports::SettingsRepository,
     },
     error::AppResult,
@@ -34,6 +34,11 @@ impl SettingsService {
     pub fn update_pcsx2(&self, pcsx2: Pcsx2Settings) -> AppResult<AppSettings> {
         let data_dir = pcsx2.data_dir.map(|d| d.trim().to_string()).filter(|d| !d.is_empty());
         self.update(|s| s.pcsx2 = Pcsx2Settings { data_dir, ..pcsx2 })
+    }
+
+    pub fn update_gba(&self, gba: GbaSettings) -> AppResult<AppSettings> {
+        let saves_dir = gba.saves_dir.map(|d| d.trim().to_string()).filter(|d| !d.is_empty());
+        self.update(|s| s.gba = GbaSettings { saves_dir, ..gba })
     }
 
     fn update(&self, change: impl FnOnce(&mut AppSettings)) -> AppResult<AppSettings> {

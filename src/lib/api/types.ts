@@ -19,9 +19,17 @@ export interface Pcsx2Settings {
   dataDir: string | null;
 }
 
+export interface GbaSettings {
+  enabled: boolean;
+  autoSync: boolean;
+  /** Pasta dos .sav. `null` = a configurada no mGBA (`savegamePath`). */
+  savesDir: string | null;
+}
+
 export interface AppSettings {
   cloud: CloudConfig | null;
   pcsx2: Pcsx2Settings;
+  gba: GbaSettings;
   backupsToKeep: number;
 }
 
@@ -126,3 +134,25 @@ export type SyncEvent =
     }
   | { type: "finished"; summary: SyncSummary }
   | { type: "localChanged"; sourceId: string };
+
+export type FolderOrigin = "configured" | "recentRom";
+
+/** Pasta sugerida para os saves do mGBA. */
+export interface SaveFolderCandidate {
+  dir: string;
+  origin: FolderOrigin;
+  /** Nomes dos .sav que já existem na pasta. */
+  saves: string[];
+}
+
+export interface CoverFailure {
+  title: string;
+  reason: string;
+}
+
+export interface CoverImportReport {
+  entries: number;
+  applied: string[];
+  unmatched: number;
+  failed: CoverFailure[];
+}

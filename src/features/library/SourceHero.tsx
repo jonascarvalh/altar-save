@@ -1,5 +1,6 @@
 import { useNavigate } from "react-router";
-import { AlertTriangle, CloudOff, FolderOpen, RefreshCw } from "lucide-react";
+import { useState } from "react";
+import { AlertTriangle, CloudOff, FolderOpen, Images, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { toast } from "@/components/ui/Toaster";
 import { api } from "@/lib/api/commands";
@@ -8,6 +9,8 @@ import type { SourceOverview, UnitStatus } from "@/lib/api/types";
 import { useSettings } from "@/stores/settingsStore";
 import { useSync } from "@/stores/syncStore";
 import { formatRelative } from "@/lib/format";
+import { ImportCoversDialog } from "./ImportCoversDialog";
+import { sourceUi } from "./sources";
 
 /** Banner de destaque da fonte, no estilo das páginas de jogo de launchers. */
 export function SourceHero({ source }: { source: SourceOverview }) {
@@ -15,6 +18,8 @@ export function SourceHero({ source }: { source: SourceOverview }) {
   const cloud = useSettings((s) => s.settings?.cloud);
   const running = useSync((s) => s.running[source.info.id]);
   const syncNow = useSync((s) => s.syncNow);
+  const ui = sourceUi(source.info.id);
+  const [importing, setImporting] = useState(false);
 
   const count = (status: UnitStatus) => source.units.filter((u) => u.status === status).length;
   const lastSynced = source.units
@@ -46,14 +51,14 @@ export function SourceHero({ source }: { source: SourceOverview }) {
       <div className="absolute -top-24 -left-16 size-80 rounded-full bg-[#1f6feb]/25 blur-3xl" />
       <div className="absolute -right-10 -bottom-32 size-96 rounded-full bg-accent-2/20 blur-3xl" />
       <div className="absolute top-6 right-8 font-black tracking-tighter text-tint/[0.035] select-none text-[140px] leading-none">
-        PS2
+        {ui.watermark}
       </div>
       <div className="absolute inset-0 bg-gradient-to-t from-surface via-surface/40 to-transparent" />
 
       <div className="relative flex flex-col gap-6 p-7">
         <div className="flex flex-wrap items-end justify-between gap-6">
           <div className="min-w-0">
-            <p className="text-[11px] font-semibold tracking-[0.16em] text-accent uppercase">Automação · Memory cards</p>
+            <p className="text-[11px] font-semibold tracking-[0.16em] text-accent uppercase">{ui.kicker}</p>
             <h1 className="mt-2 text-4xl font-bold tracking-tight text-fg">{source.info.name}</h1>
             <p className="mt-2 max-w-xl truncate font-mono text-xs text-muted" title={source.info.savesDir ?? ""}>
               {source.info.savesDir ?? "Pasta não detectada"}
@@ -61,6 +66,15 @@ export function SourceHero({ source }: { source: SourceOverview }) {
           </div>
 
           <div className="flex items-center gap-2">
+            {ui.editableCovers && source.enabled && source.units.some((u) => u.existsLocally) && (
+              <Button
+                icon={<Images className="size-4" />}
+                onClick={() => setImporting(true)}
+                title="Aplicar capas de um JSON (URL ou arquivo)"
+              >
+                Importar capas
+              </Button>
+            )}
             {source.info.detected && (
               <Button
                 icon={<FolderOpen className="size-4" />}
@@ -100,11 +114,15 @@ export function SourceHero({ source }: { source: SourceOverview }) {
         {count("deferred") > 0 && (
           <div className="flex items-center gap-2 rounded-lg border border-accent/20 bg-accent/8 px-3 py-2 text-xs text-accent">
             <AlertTriangle className="size-4" />
-            {count("deferred") === 1 ? "1 save aguarda" : `${count("deferred")} saves aguardam`} o PCSX2 ser fechado
+            {count("deferred") === 1 ? "1 save aguarda" : `${count("deferred")} saves aguardam`} o {ui.emulator} ser fechado
             para sincronizar. Isso acontece automaticamente.
           </div>
         )}
       </div>
+
+      {ui.editableCovers && (
+        <ImportCoversDialog open={importing} sourceId={source.info.id} onClose={() => setImporting(false)} />
+      )}
     </div>
   );
 }

@@ -20,7 +20,7 @@ Os saves agrupados por memory card, com status, tamanho, última alteração e a
 
 ## Automações
 
-Liga e desliga o PCSX2 e o sync automático, define a pasta e mostra o que foi detectado. Detalhes em [Configurando o PCSX2](pcsx2.md).
+Liga e desliga o PCSX2 e o sync automático, define a pasta e mostra o que foi detectado. Detalhes em [Configurando o PCSX2](pcsx2.md) e [Configurando o mGBA](mgba.md).
 
 ## Nuvem
 

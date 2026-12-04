@@ -37,6 +37,20 @@ impl Ini {
             .get(&key.to_lowercase())
             .map(String::as_str)
     }
+
+    /// Valores de uma seção ordenados pela chave (útil para listas como `0=`, `1=`, `2=`…).
+    pub fn values_sorted(&self, section: &str) -> Vec<&str> {
+        let Some(entries) = self.sections.get(&section.to_lowercase()) else {
+            return Vec::new();
+        };
+        let mut pairs: Vec<(&String, &String)> = entries.iter().collect();
+        // Chaves numéricas em ordem numérica (10 depois de 9), as demais em ordem alfabética.
+        pairs.sort_by(|(a, _), (b, _)| match (a.parse::<u32>(), b.parse::<u32>()) {
+            (Ok(x), Ok(y)) => x.cmp(&y),
+            _ => a.cmp(b),
+        });
+        pairs.into_iter().map(|(_, v)| v.as_str()).collect()
+    }
 }
 
 #[cfg(test)]
@@ -49,5 +63,12 @@ mod tests {
         assert_eq!(ini.get("folders", "memorycards"), Some("memcards"));
         assert_eq!(ini.get("MemoryCards", "Slot1_Filename"), Some("Mcd001.ps2"));
         assert_eq!(ini.get("MemoryCards", "missing"), None);
+    }
+
+    #[test]
+    fn lists_section_values_in_numeric_key_order() {
+        let ini = Ini::parse("[mru]\n10=/k\n2=/b\n0=/a\n");
+        assert_eq!(ini.values_sorted("MRU"), vec!["/a", "/b", "/k"]);
+        assert!(ini.values_sorted("none").is_empty());
     }
 }

@@ -9,14 +9,18 @@ use std::{
 
 use chrono::{DateTime, Utc};
 
-use super::{ini::Ini, ps2_icon_sys};
+use super::{
+    common::{modified_at, read_unless_in_use, sorted_entries},
+    ini::Ini,
+    ps2_icon_sys,
+};
 use crate::{
     domain::{
         hashing::sha256_hex,
         models::{FileEntry, Pcsx2Settings, SourceInfo, SyncUnit, UnitKind},
         ports::{RemoteScope, SaveSource, SourceScan},
     },
-    error::{AppResult, is_file_in_use},
+    error::AppResult,
     infrastructure::fs_store::TEMP_MARKER,
 };
 
@@ -239,15 +243,6 @@ impl Pcsx2Source {
     }
 }
 
-/// Lê o arquivo; `None` se ele estiver aberto com exclusividade por outro processo (ex.: PCSX2 jogando).
-fn read_unless_in_use(path: &Path) -> AppResult<Option<Vec<u8>>> {
-    match fs::read(path) {
-        Ok(bytes) => Ok(Some(bytes)),
-        Err(err) if is_file_in_use(&err) => Ok(None),
-        Err(err) => Err(err.into()),
-    }
-}
-
 impl SaveSource for Pcsx2Source {
     fn id(&self) -> &str {
         PCSX2_ID
@@ -369,16 +364,6 @@ fn has_ps2_extension(name: &str) -> bool {
 /// `Mcd001.ps2` → `Mcd001` (cartões em pasta também costumam ter a extensão no nome).
 fn card_stem(name: &str) -> String {
     if has_ps2_extension(name) { name[..name.len() - 4].to_string() } else { name.to_string() }
-}
-
-fn sorted_entries(dir: &Path) -> AppResult<Vec<fs::DirEntry>> {
-    let mut entries: Vec<_> = fs::read_dir(dir)?.filter_map(Result::ok).collect();
-    entries.sort_by_key(|e| e.file_name());
-    Ok(entries)
-}
-
-fn modified_at(path: &Path) -> Option<DateTime<Utc>> {
-    fs::metadata(path).and_then(|m| m.modified()).ok().map(DateTime::<Utc>::from)
 }
 
 /// Coleta os arquivos da pasta. Retorna `true` se algum estava em uso e não pôde ser lido.

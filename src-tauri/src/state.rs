@@ -6,18 +6,21 @@ use tauri::{AppHandle, Manager};
 
 use crate::{
     application::{
+        cover_service::CoverService,
         settings_service::SettingsService,
         sync_service::{SyncDeps, SyncService},
     },
     domain::{
         models::{AppSettings, SyncStateFile},
-        ports::{ActivityLog, CloudStorageFactory, RegisteredSource, SourceProvider, SyncEventSink},
+        ports::{ActivityLog, CloudStorageFactory, CoverStore, RegisteredSource, SourceProvider, SyncEventSink},
     },
     error::{AppError, AppResult},
     infrastructure::{
         backups::FsBackupStore,
+        covers::FsCoverStore,
         events::TauriEventSink,
         fs_store::FsUnitStore,
+        http::ReqwestFetcher,
         persistence::{JsonActivityLog, JsonFile},
         process::SysinfoProcessMonitor,
         sources::DefaultSourceProvider,
@@ -32,6 +35,8 @@ const MAX_ACTIVITY_ENTRIES: usize = 300;
 pub struct AppState {
     pub settings: Arc<SettingsService>,
     pub sync: Arc<SyncService>,
+    pub covers: Arc<CoverService>,
+    pub cover_store: Arc<dyn CoverStore>,
     pub sources: Arc<dyn SourceProvider>,
     pub activity: Arc<dyn ActivityLog>,
     pub storage_factory: Arc<dyn CloudStorageFactory>,
@@ -58,6 +63,9 @@ impl AppState {
         let processes = Arc::new(SysinfoProcessMonitor::default());
         let events: Arc<dyn SyncEventSink> = Arc::new(TauriEventSink::new(app.clone()));
 
+        let cover_store: Arc<dyn CoverStore> = Arc::new(FsCoverStore::new(data_dir.join("covers")));
+        let covers = Arc::new(CoverService::new(cover_store.clone(), Arc::new(ReqwestFetcher::new()?)));
+
         let sync = SyncService::new(SyncDeps {
             storage_factory: storage_factory.clone(),
             settings: settings_repo.clone(),
@@ -73,7 +81,9 @@ impl AppState {
         Ok(Self {
             settings: Arc::new(SettingsService::new(settings_repo)),
             sync: Arc::new(sync),
-            sources: Arc::new(DefaultSourceProvider),
+            covers,
+            sources: Arc::new(DefaultSourceProvider::new(cover_store.clone())),
+            cover_store,
             activity,
             storage_factory,
             watchers: Arc::new(WatcherManager::default()),

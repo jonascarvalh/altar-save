@@ -7,6 +7,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { useSync } from "@/stores/syncStore";
 import type { SourceOverview, UnitView } from "@/lib/api/types";
 import { SourceHero } from "./SourceHero";
+import { sourceUi } from "./sources";
 import { UnitCard } from "./UnitCard";
 
 export function LibraryPage() {
@@ -33,6 +34,7 @@ export function LibraryPage() {
 function SourceSection({ source }: { source: SourceOverview }) {
   const navigate = useNavigate();
   const groups = useMemo(() => groupUnits(source.units), [source.units]);
+  const ui = sourceUi(source.info.id);
 
   return (
     <section className="flex flex-col gap-6">
@@ -41,41 +43,40 @@ function SourceSection({ source }: { source: SourceOverview }) {
       {!source.enabled ? (
         <EmptyState
           icon={<Settings2 className="size-5" />}
-          title="Automação do PCSX2 desativada"
-          description="Ative a automação para listar e sincronizar seus memory cards."
+          title={ui.disabledTitle}
+          description={ui.disabledDescription}
           action={<Button onClick={() => navigate("/automations")}>Abrir automações</Button>}
         />
       ) : !source.info.detected ? (
         <EmptyState
           icon={<FolderSearch className="size-5" />}
-          title="PCSX2 não encontrado"
-          description={source.info.message ?? "Informe a pasta de dados do PCSX2 nas automações."}
+          title={ui.notFoundTitle}
+          description={source.info.message ?? ui.notFoundDescription}
           action={<Button onClick={() => navigate("/automations")}>Configurar pasta</Button>}
         />
       ) : source.units.length === 0 ? (
         <EmptyState
           icon={<Gamepad2 className="size-5" />}
-          title="Nenhum memory card encontrado"
-          description={`Nenhum memory card em ${source.info.savesDir ?? "memcards"}. Jogue algo no PCSX2 ou sincronize para baixar da nuvem.`}
+          title={ui.emptyTitle}
+          description={ui.emptyDescription(source.info.savesDir)}
         />
       ) : (
-        groups.map(([group, units]) => <UnitGroup key={group} name={group} units={units} />)
+        groups.map(([group, units]) => (
+          <UnitGroup key={group} name={group} subtitle={ui.groupSubtitle(units)} units={units} />
+        ))
       )}
     </section>
   );
 }
 
-function UnitGroup({ name, units }: { name: string; units: UnitView[] }) {
-  const isFolder = units.some((u) => u.kind === "directory");
+function UnitGroup({ name, subtitle, units }: { name: string; subtitle: string; units: UnitView[] }) {
   const tags = [...new Set(units.flatMap((u) => u.tags))];
 
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-3">
         <h2 className="text-sm font-semibold text-fg">{name}</h2>
-        <span className="text-xs text-subtle">
-          {isFolder ? `Memory card em pasta · ${units.length} ${units.length === 1 ? "jogo" : "jogos"}` : "Memory card em arquivo"}
-        </span>
+        <span className="text-xs text-subtle">{subtitle}</span>
         {tags.map((t) => (
           <span key={t} className="rounded bg-accent/10 px-1.5 py-0.5 text-[10px] font-semibold text-accent">
             {t}
